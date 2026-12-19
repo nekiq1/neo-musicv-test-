@@ -74,6 +74,23 @@ test('/api/config: только SoundCloud и статус API-ключей', as
   assert.equal(config.loader, 'loaditbot');
 });
 
+test('/api/config: режим публичных ссылок работает без API-ключей', async () => {
+  const oldId = process.env.SOUNDCLOUD_CLIENT_ID;
+  const oldSecret = process.env.SOUNDCLOUD_CLIENT_SECRET;
+  delete process.env.SOUNDCLOUD_CLIENT_ID;
+  delete process.env.SOUNDCLOUD_CLIENT_SECRET;
+  try {
+    const config = await (await get('/api/config')).json();
+    assert.equal(config.mode, 'link');
+    assert.equal(config.sources[0].enabled, false);
+    assert.equal(config.sources[0].keyless, true);
+    assert.equal(config.sources[0].kind, 'embed');
+  } finally {
+    if (oldId !== undefined) process.env.SOUNDCLOUD_CLIENT_ID = oldId;
+    if (oldSecret !== undefined) process.env.SOUNDCLOUD_CLIENT_SECRET = oldSecret;
+  }
+});
+
 test('/api/search: короткий запрос отклоняется, SoundCloud возвращает треки', async () => {
   assert.equal((await get('/api/search?q=a')).status, 400);
   const result = await (await get('/api/search?q=blinding%20lights&sources=soundcloud')).json();

@@ -1,4 +1,4 @@
-import { LuCheck, LuMoon, LuMonitor, LuSend, LuSparkles, LuSun, LuVibrate, LuZap, LuMicVocal, LuSearch } from 'react-icons/lu';
+import { LuCheck, LuMoon, LuMonitor, LuSparkles, LuSun, LuVibrate, LuZap, LuMicVocal, LuSearch } from 'react-icons/lu';
 import { cfgStore } from '@/lib/appConfig';
 import { cn } from '@/lib/cn';
 import { effectiveQuality, QUALITY_META, updateSettings, useSettings } from '@/lib/settings';
@@ -55,24 +55,10 @@ export function SettingsContent() {
         <SettingRow icon={<LuMicVocal size={18} />} title="Тексты песен" desc="Открывать текст сразу вместе с плеером" right={<Switch label="Тексты сразу" checked={s.autoLyrics} onChange={autoLyrics => updateSettings({ autoLyrics })} />} />
       </Group>
 
-      <Group title="Музыкальный источник" hint="В neo-music используется только SoundCloud. Поиск, рекомендации, обложки и аудиопоток загружаются напрямую через API SoundCloud.">
-        <SettingRow icon={<span className="grid size-8 place-items-center rounded-xl bg-[#ff5500]/15 text-[#ff6a22]">☁</span>} title="SoundCloud" desc={cfg?.sources?.some(x => x.id === 'soundcloud' && x.enabled) ? 'Подключён · доступность зависит от трека' : 'Нужны API-ключи SoundCloud на сервере'} />
+      <Group title="Музыкальный источник" hint="NEO использует только SoundCloud. Без API можно открывать публичные ссылки официальным встроенным плеером; глобальный поиск и прямые потоки требуют одобренного API-доступа.">
+        <SettingRow icon={<span className="grid size-8 place-items-center rounded-xl bg-[#ff5500]/15 text-[#ff6a22]">☁</span>} title="SoundCloud" desc={cfg?.mode === 'api' || cfg?.sources?.some(x => x.id === 'soundcloud' && x.enabled) ? 'API подключён · поиск и прямой поток доступны' : 'Режим ссылок · API-ключи не настроены'} />
       </Group>
 
-      <Group title="Бот-загрузчик" hint="Кнопка «Скачать через бота» копирует ссылку на трек и открывает этого бота в Telegram.">
-        <SettingRow
-          icon={<LuSend size={18} />} title="Username бота" desc="Без символа @"
-          right={
-            <span className="flex items-center rounded-xl bg-[var(--chip)] pl-2.5 text-muted">@
-              <input
-                aria-label="Username бота-загрузчика" value={s.loaderBot} maxLength={32} autoCapitalize="off" autoCorrect="off" spellCheck={false}
-                onChange={e => updateSettings({ loaderBot: e.target.value.replace(/[^\w]/g, '') })}
-                className="h-9 w-[118px] bg-transparent px-1.5 text-[15px] text-fg outline-none"
-              />
-            </span>
-          }
-        />
-      </Group>
       <p className="px-2 pb-2 text-center text-[12px] text-faint"><LuZap className="mr-1 inline -translate-y-px" size={12} /><LuSearch className="mr-1 inline -translate-y-px" size={12} />neo-music {cfg?.version ? `v${cfg.version}` : ''}</p>
     </div>
   );

@@ -57,6 +57,8 @@ export function MiniPlayer() {
   const playing = usePlayer(s => s.playing);
   const loading = usePlayer(s => s.loading);
   const mode = usePlayer(s => s.mode);
+  const embedReady = usePlayer(s => s.embedReady);
+  const queueCount = usePlayer(s => s.queue.length);
   const p = usePlayer(s => (s.dur ? Math.min(1, s.pos / s.dur) : 0));
   if (!t) return null;
   return (
@@ -69,7 +71,14 @@ export function MiniPlayer() {
         </span>
         {playing && <Equalizer className="mr-1 text-accent" />}
       </button>
-      {mode !== 'embed' && (
+      {mode === 'embed' ? (
+        <>
+          {embedReady && <button type="button" aria-label={playing ? 'Пауза' : 'Играть'} onClick={() => { tap('light'); toggle(); }} className="press grid size-11 place-items-center rounded-full">
+            {playing ? <LuPause size={24} className="fill-current" /> : <LuPlay size={24} className="ml-0.5 fill-current" />}
+          </button>}
+          {(queueCount > 1 || embedReady) && <button type="button" aria-label="Следующий" onClick={() => { tap('light'); next(); }} className="press grid size-11 place-items-center rounded-full"><LuSkipForward size={22} className="fill-current" /></button>}
+        </>
+      ) : (
         <>
           <button type="button" aria-label={playing ? 'Пауза' : 'Играть'} onClick={() => { tap('light'); toggle(); }} className="press grid size-11 place-items-center rounded-full">
             {playing ? <LuPause size={24} className="fill-current" /> : <LuPlay size={24} className="ml-0.5 fill-current" />}

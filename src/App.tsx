@@ -37,7 +37,8 @@ export default function App() {
 
   useEffect(() => {
     restore();
-    loadConfig().then(handleDeepLink);
+    void loadConfig();
+    void handleDeepLink();
     startSync();
     return onTgReady(() => { startSync(); });
   }, []);

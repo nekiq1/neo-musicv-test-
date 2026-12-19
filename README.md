@@ -1,50 +1,68 @@
-# neo-music
+# NEO Music
 
-SoundCloud-only music player with adaptive Liquid Glass, album-colour ambience, cached metadata, track queue, lyrics and a compact audio pipeline.
+NEO Music is a personal music library and SoundCloud link player with a Liquid Glass interface. The current product UI is React + TypeScript; Capacitor packages it for Android/iOS and Electron packages it for Windows/macOS.
 
-## Stack
+## What works without API keys
 
-- React 19 + TypeScript + esbuild + Tailwind CSS 4
-- Node.js 20+ API server; SoundCloud OAuth and stream resolution stay server-side
-- Capacitor 7 for Android/iOS shells
-- Electron 37 + electron-builder for Windows/macOS desktop packages
+- Local favourites, saved SoundCloud links, playlists, recent listening and queue.
+- Public SoundCloud tracks, playlists and profiles can be added by URL and opened in SoundCloud's official embedded player (oEmbed).
+- Lyrics use the local/remote API when available and fall back to LRCLIB directly from the app; no LRCLIB API key is required.
+- Theme selection, adaptive Liquid Glass effects, artwork-derived ambient colours and responsive desktop/mobile navigation.
+- Electron starts its own local Node API on an ephemeral localhost port. A separately deployed server is not required for desktop link mode.
+- Web/PWA and Capacitor builds can use local library/link mode without a deployed API.
+
+## What requires official SoundCloud API access
+
+- Searching the full SoundCloud catalogue from a text query, server-side track metadata lookup and direct stream resolution.
+- User-account operations such as cloud likes, playlists and follow actions require OAuth authorization and the appropriate scopes.
+
+SoundCloud currently requires an eligible Artist Pro account to register API applications. Do not put credentials in the client bundle or commit them to Git. See [SoundCloud API registration](https://developers.soundcloud.com/docs/api/register-app), the [API guide](https://developers.soundcloud.com/docs/api/guide) and the documented [oEmbed endpoint](https://developers.soundcloud.com/docs/oembed). NEO does not scrape protected streams or download SoundCloud audio.
 
 ## Run locally
 
-1. Install Node.js 22.
-2. `cp .env.example .env` and add `SOUNDCLOUD_CLIENT_ID` + `SOUNDCLOUD_CLIENT_SECRET` from your SoundCloud developer application.
-3. `npm install`
-4. `npm run build`
-5. `npm start` and open `http://localhost:3000`.
+Requirements: Node.js 22 or newer.
 
-SoundCloud API access is required. The app does not scrape other music services or use Deezer/Spotify/Yandex fallbacks. API credentials must remain on the server and must never be added to the frontend bundle.
+```bash
+npm install
+npm run build
+npm start
+```
 
-## Deploy the API
+Open `http://localhost:3000`. For watch mode:
 
-A Render blueprint is included in `render.yaml`. Deploy it and add your SoundCloud credentials as environment variables. The same service serves the PWA and `/api/*` endpoints.
+```bash
+npm run dev
+```
 
-## Native API URL
+### Optional full catalogue mode
 
-Native packages contain a local web bundle, so they need a reachable HTTPS backend. Set `NEO_API_BASE_URL=https://your-render-service.onrender.com` in `.env` or as a GitHub Actions secret named `NEO_API_BASE_URL`. The backend must allow `capacitor://localhost`, `http://localhost`, `https://localhost`, and `app://neo` (or list your origins in `CORS_ORIGINS`).
+When official credentials are available, create `.env` from `.env.example` and set `SOUNDCLOUD_CLIENT_ID` and `SOUNDCLOUD_CLIENT_SECRET`. Keep the secret on the server only. The client discovers API mode from `/api/config`.
 
 ## Build targets
 
-- Android APK: `npm run cap:add:android`, then `npm run build:android`; build `android/app` with Gradle (`assembleDebug` gives an installable debug APK).
-- iOS: `npm run cap:add:ios`, then `npm run build:ios`; the iOS background-audio capability is added automatically; open `ios/App/App.xcworkspace` in Xcode. An installable IPA requires an Apple Developer distribution certificate and provisioning profile.
-- Windows EXE: `npm run build`, then `npx electron-builder --win nsis portable --x64`.
-- macOS Apple Silicon: `npm run build`, then `npx electron-builder --mac dmg zip --arm64`.
+- Android APK: GitHub Actions creates a Capacitor Android project and an installable debug APK.
+- iOS: the workflow creates an IPA artifact. Without Apple signing secrets it is an unsigned validation package and cannot be installed on a normal iPhone. A signed IPA requires an Apple Distribution certificate, provisioning profile and team ID.
+- Windows: Electron installer (`.exe`) and portable executable.
+- macOS Apple Silicon: Electron `.dmg` and `.zip` for ARM64.
 
-GitHub Actions workflow `.github/workflows/build.yml` builds Android, iOS archive, Windows EXE and macOS ARM64 artifacts. The iOS job produces an unsigned archive unless Apple signing is configured. Android debug APK and desktop packages are not store-signed; Windows/macOS may show first-run security warnings. To get an installable IPA, add GitHub Actions secrets `IOS_P12_BASE64`, `IOS_P12_PASSWORD`, `IOS_PROVISION_PROFILE_BASE64`, `IOS_TEAM_ID`, and `IOS_KEYCHAIN_PASSWORD`.
+The current workflow is `.github/workflows/neo-music-build.yml`. `.github/workflows/build.yml` is a manual-only legacy Flutter/Audius prototype and does not produce the current NEO Music app.
 
-## Performance changes
+### Required iOS signing secrets for an installable IPA
 
-- Audio starts directly through the stream endpoint; the client no longer waits for a separate stream-info request.
-- SoundCloud track metadata is cached in-process so a just-searched track can resolve its stream without refetching the track object.
-- Progressive MP3 is preferred for faster startup, with HLS fallback.
-- Artwork uses small thumbnails in lists, high-priority prefetch for the selected track, and lazy decoding for off-screen covers.
-- Palette fallback is applied immediately; album-art colour extraction is bounded and refines the palette asynchronously.
-- HTTP cache/single-flight caching is retained for search, track metadata and stream URLs.
+`IOS_P12_BASE64`, `IOS_P12_PASSWORD`, `IOS_PROVISION_PROFILE_BASE64`, `IOS_TEAM_ID`, and `IOS_KEYCHAIN_PASSWORD`.
 
-## Legal / platform notes
+### Optional mobile API backend
 
-Use SoundCloud API credentials issued for your application and follow SoundCloud API terms, content availability, and playback restrictions. The iOS IPA must be signed by your Apple Developer account before device installation or App Store distribution.
+For API-backed catalogue search on Android/iOS, deploy `server/` and set `NEO_API_BASE_URL` as a GitHub Actions secret. Link-only mode does not require this backend. Electron runs the API locally.
+
+## Architecture
+
+- `src/` — current React application and local library.
+- `server/` — optional SoundCloud API backend, lyrics lookup and signed Telegram sync.
+- `electron/` — desktop shell and embedded local API startup.
+- `scripts/` — frontend build, development runner and native iOS configuration.
+- `lib/` — older Flutter/Audius prototype retained for reference; not part of the current release workflow.
+
+## Scope and limitations
+
+NEO does not claim to be a Spotify/Apple Music replacement or provide their licensed catalogues. Link mode respects SoundCloud's own player and availability controls. Offline audio downloads, native background-audio parity, DSP equalizer, crossfade, loudness normalization, full SoundCloud account login/write-back and non-Telegram cloud sync are not yet implemented. They should be added as real platform integrations, not simulated by non-functional controls.

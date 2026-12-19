@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LuCircleAlert, LuHistory, LuPlay, LuRefreshCw, LuSettings, LuWifiOff } from 'react-icons/lu';
+import { LuCircleAlert, LuHistory, LuPlay, LuRefreshCw, LuSettings, LuWifiOff, LuShuffle } from 'react-icons/lu';
 import { home, search } from '@/lib/api';
 import { cfgStore, keyToList, loadConfig, useSourcesKey } from '@/lib/appConfig';
 import { tkey } from '@/lib/format';
 import { useLib } from '@/lib/library';
-import { playList, usePlayer } from '@/lib/player';
+import { playList, toggleShuffle, usePlayer } from '@/lib/player';
 import { tgUser } from '@/lib/tg';
-import { openNow, openSettings } from '@/lib/ui';
+import { openNow, openSettings, setTab } from '@/lib/ui';
 import type { Section as Sec, Track } from '@/lib/types';
 import { Cover } from '@/components/Cover';
 import { CardsSkeleton, Empty, RowsSkeleton, ScreenHeader, Section } from '@/components/Section';
 import { TrackCard } from '@/components/TrackCard';
 import { TrackRow } from '@/components/TrackRow';
+import { LinkImport } from '@/components/LinkImport';
 import { Button } from '@/components/ui/button';
 
 const greeting = () => {
@@ -50,6 +51,11 @@ export function Home() {
   const cfgLoading = cfgStore.use(s => s.loading);
   const cfgError = cfgStore.use(s => s.error);
   const recent = useLib(s => s.recent);
+  const favs = useLib(s => s.favs);
+  const imported = useLib(s => s.imported);
+  const playlists = useLib(s => s.playlists);
+  const localMix = useMemo(() => Array.from(new Map<string, Track>([...favs, ...imported, ...recent, ...playlists.flatMap(list => list.tracks)].map(track => [tkey(track), track] as const)).values()), [favs, imported, recent, playlists]);
+  const shuffle = usePlayer(s => s.shuffle);
   const current = usePlayer(s => s.current);
   const playing = usePlayer(s => s.playing);
   const [sections, setSections] = useState<Sec[] | null>(null);
@@ -74,7 +80,17 @@ export function Home() {
   let body;
   if (cfgError) body = <Empty icon={<LuWifiOff />} title="Нет связи с сервером" text={cfgError} action={<Button variant="solid" onClick={loadConfig}><LuRefreshCw size={17} />Повторить</Button>} />;
   else if (cfgLoading || (!sections && !error && key)) body = <><CardsSkeleton /><div className="mt-6"><RowsSkeleton n={5} /></div></>;
-  else if (!key) body = <Empty icon={<LuCircleAlert />} title="SoundCloud не подключён" text="Добавьте SOUNDCLOUD_CLIENT_ID и SOUNDCLOUD_CLIENT_SECRET в переменные окружения сервера, затем перезапустите его." action={<Button variant="solid" onClick={openSettings}>Проверить настройки</Button>} />;
+  else if (!key) body = (
+    <>
+      {localMix.length > 1 && <Button variant="solid" className="mb-5 w-full" onClick={() => { if (!shuffle) toggleShuffle(); playList(localMix, 0); }}><LuShuffle size={17} />Мой микс · случайный порядок</Button>}
+      {imported.length > 0 && <Section title="Сохранённые ссылки"><div className="-mx-2">{imported.slice(0, 8).map((t, i) => <TrackRow key={tkey(t)} track={t} onPlay={() => playList(imported, i)} />)}</div></Section>}
+      {recent.length > 0 && <Section title="Недавно слушали"><div className="hscroll">{recent.slice(0, 12).map((t, i) => <TrackCard key={tkey(t)} track={t} onPlay={() => play(recent, i)} />)}</div></Section>}
+      {favs.length > 0 && <Section title="Любимые треки"><div className="-mx-2">{favs.slice(0, 8).map((t, i) => <TrackRow key={tkey(t)} track={t} onPlay={() => play(favs, i)} />)}</div></Section>}
+      {imported.length === 0 && recent.length === 0 && favs.length === 0 && <Empty icon={<LuCircleAlert />} title="Ваша музыкальная коллекция начинается здесь" text="Добавьте публичную ссылку SoundCloud. Она сохранится на устройстве и откроется во встроенном плеере — без регистрации API и отдельного сервера." />}
+      <div className="mb-7"><LinkImport /></div>
+      {favs.length > 0 && <Button variant="glass" className="mb-5" onClick={() => setTab('library')}>Открыть всю коллекцию</Button>}
+    </>
+  );
   else if (error && !sections) body = <Empty icon={<LuWifiOff />} title="Не удалось загрузить" text={error} action={<Button variant="solid" onClick={() => setTick(t => t + 1)}><LuRefreshCw size={17} />Повторить</Button>} />;
   else body = (
     <>

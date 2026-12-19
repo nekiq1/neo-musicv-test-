@@ -81,7 +81,7 @@ async function loadCurrent(autoplay = true) {
   const src = t.audio;
   if (!src) {
     if (t.embed) {
-      player.set({ mode: 'embed', embedUrl: t.embed, loading: false, info: { label: 'Встроенный плеер сервиса', note: 'Полный трек играет только у залогиненных в сервисе' } });
+      player.set({ mode: 'embed', embedUrl: t.embed, loading: false, info: { label: 'Встроенный плеер сервиса', note: 'Воспроизведение управляется внутри официального плеера SoundCloud' } });
       return;
     }
     player.set({ loading: false, error: 'Для этого трека нет доступного аудио' });

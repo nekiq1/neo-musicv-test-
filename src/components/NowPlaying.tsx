@@ -98,7 +98,7 @@ export function NowPlaying() {
           ) : mode === 'embed' ? (
             <div className="flex min-h-0 flex-1 flex-col justify-center gap-4">
               <Cover track={t} size="lg" className="mx-auto w-full max-w-[300px] rounded-[34px]" />
-              <iframe title="Плеер сервиса" src={embed} allow="autoplay; encrypted-media" className="h-[152px] w-full rounded-3xl border-0" />
+              <iframe title="Плеер сервиса" src={embed} allow="autoplay; encrypted-media" className="h-[220px] w-full rounded-3xl border-0" />
               <p className="text-center text-[12.5px] text-faint">{info?.note}</p>
             </div>
           ) : (
@@ -121,7 +121,22 @@ export function NowPlaying() {
             {(info || error) && <p className={cn('mt-1 truncate text-[12.5px]', error ? 'text-danger' : 'text-faint')} role="status">{error || [info?.label, info?.note].filter(Boolean).join(' · ')}</p>}
           </div>
 
-          {mode !== 'embed' && (
+          {mode === 'embed' ? (
+            embedReady ? (
+              <>
+                <div className="pt-2"><Progress /></div>
+                <div className="flex items-center justify-between px-1 pt-1">
+                  {queueCount > 1 ? <button type="button" aria-label="Перемешать очередь" aria-pressed={shuffle} onClick={() => { tap('select'); toggleShuffle(); }} className={cn('press grid size-11 place-items-center rounded-full', shuffle ? 'text-accent' : 'text-muted')}><LuShuffle size={22} /></button> : <span className="size-11" />}
+                  <button type="button" aria-label="Предыдущий" onClick={() => { tap('light'); prev(); }} className="press grid size-14 place-items-center rounded-full"><LuSkipBack size={30} className="fill-current" /></button>
+                  <button type="button" aria-label={playing ? 'Пауза' : 'Играть'} onClick={() => { tap('medium'); toggle(); }} className="press grid size-[76px] place-items-center rounded-full bg-fg text-bg shadow-[0_14px_34px_-10px_rgba(0,0,0,.6)]">
+                    {loading && !playing ? <span className="spin size-7 rounded-full border-[3px] border-current border-t-transparent" /> : playing ? <LuPause size={34} className="fill-current" /> : <LuPlay size={34} className="ml-1 fill-current" />}
+                  </button>
+                  <button type="button" aria-label="Следующий" onClick={() => { tap('light'); next(); }} className="press grid size-14 place-items-center rounded-full"><LuSkipForward size={30} className="fill-current" /></button>
+                  {queueCount > 1 ? <button type="button" aria-label="Повтор очереди" aria-pressed={repeat > 0} onClick={() => { tap('select'); cycleRepeat(); }} className={cn('press grid size-11 place-items-center rounded-full', repeat ? 'text-accent' : 'text-muted')}>{repeat === 2 ? <LuRepeat1 size={22} /> : <LuRepeat size={22} />}</button> : <span className="size-11" />}
+                </div>
+              </>
+            ) : <p className="px-2 pt-2 text-center text-[12px] text-faint">Управляйте треком внутри плеера SoundCloud. Приложение подключает дополнительные кнопки и перемотку, когда API виджета доступен.</p>
+          ) : (
             <>
               <div className="pt-2"><Progress /></div>
               <div className="flex items-center justify-between px-1 pt-1">

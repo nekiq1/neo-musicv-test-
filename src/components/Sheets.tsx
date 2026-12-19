@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { LuCheck, LuCopy, LuDownload, LuExternalLink, LuHeart, LuListEnd, LuListMusic, LuListPlus, LuPlus, LuSend, LuShare2, LuTrash2, LuX } from 'react-icons/lu';
+import { LuCheck, LuCopy, LuExternalLink, LuHeart, LuListEnd, LuListMusic, LuListPlus, LuPlus, LuSend, LuShare2, LuTrash2, LuX } from 'react-icons/lu';
 import { cn } from '@/lib/cn';
 import { tkey } from '@/lib/format';
 import { addToPlaylist, createPlaylist, toggleFav, useIsFav, useLib } from '@/lib/library';
 import { addToQueue, playNext, removeAt, clearUpcoming, playIndex, usePlayer } from '@/lib/player';
-import { copyLink, nativeShare, sendToLoader, tgShareUrl, vkShareUrl, loaderUsername } from '@/lib/share';
-import { tap, useSettings } from '@/lib/settings';
+import { copyLink, nativeShare, tgShareUrl, vkShareUrl } from '@/lib/share';
+import { tap } from '@/lib/settings';
 import { openExternal } from '@/lib/tg';
 import { showToast, toasts } from '@/lib/toast';
 import { ui, useUI, closeMenu, closeSettings } from '@/lib/ui';
@@ -34,7 +34,6 @@ export function TrackMenu() {
   useEffect(() => { if (t) setLast(t); }, [t]);
   const tr = t || last;
   const fav = useIsFav(tr);
-  const loader = useSettings(s => s.loaderBot);
   if (!tr) return null;
   const done = (f: () => void) => () => { f(); closeMenu(); };
   return (
@@ -50,7 +49,6 @@ export function TrackMenu() {
         <Action icon={<LuListEnd size={19} />} label="В конец очереди" onClick={done(() => { addToQueue(tr); showToast('Добавлено в очередь', 'ok'); })} />
         <Action icon={<LuListMusic size={19} />} label="В плейлист" onClick={() => { ui.set({ menu: null, picker: tr }); }} />
         <div className="my-2 h-px bg-[var(--line)]" />
-        <Action icon={<LuSend size={19} />} label={`Скачать через бота @${loader || loaderUsername()}`} onClick={done(() => sendToLoader(tr))} />
         <Action icon={<LuShare2 size={19} />} label="Поделиться" onClick={done(() => nativeShare(tr))} />
         <Action icon={<VkIcon />} label="Поделиться во ВКонтакте" onClick={done(() => openExternal(vkShareUrl(tr)))} />
         <Action icon={<LuSend size={19} />} label="Отправить в Telegram" onClick={done(() => openExternal(tgShareUrl(tr)))} />
@@ -124,10 +122,10 @@ export function TermsSheet() {
     <Sheet open={open} onClose={close} label="Условия использования" z={80}>
       <SheetHeader title="Условия" onClose={close} />
       <div className="scroll space-y-3 px-5 pb-6 text-[14.5px] leading-relaxed text-muted">
-        <p>neo-music — независимый клиент для поиска и прослушивания музыки через SoundCloud API.</p>
+        <p>NEO Music — независимый музыкальный плеер. Публичные страницы SoundCloud открываются через официальный встроенный виджет; поиск по каталогу доступен при подключении официального API.</p>
         <p>Приложение не хранит и не распространяет чужие аудиофайлы. Поток и доступность полного трека определяются SoundCloud и настройками правообладателя.</p>
         <p>Права на музыку принадлежат правообладателям. Используйте приложение только в личных целях и в соответствии с условиями сервисов-источников.</p>
-        <p>Избранное и настройки хранятся на вашем устройстве; в Telegram они синхронизируются через сервер, доступ к ним защищён подписью Telegram.</p>
+        <p>Избранное и настройки хранятся на вашем устройстве; синхронизация в Telegram доступна только при настройке серверной интеграции.</p>
       </div>
     </Sheet>
   );
@@ -143,4 +141,3 @@ export function Toasts() {
     </div>
   );
 }
-export { LuDownload };

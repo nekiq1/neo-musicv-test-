@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { LuHistory, LuSearch, LuSearchX, LuWifiOff, LuX } from 'react-icons/lu';
 import { search } from '@/lib/api';
 import { keyToList, useSourcesKey } from '@/lib/appConfig';
+import { LinkImport } from '@/components/LinkImport';
 import { cn } from '@/lib/cn';
 import { tkey } from '@/lib/format';
 import { clearSearches, pushSearch, useLib } from '@/lib/library';
 import { playList } from '@/lib/player';
-import { tap } from '@/lib/settings';
 import { ui, useUI } from '@/lib/ui';
 import type { Track } from '@/lib/types';
 import { Empty, RowsSkeleton, ScreenHeader } from '@/components/Section';
@@ -14,7 +14,6 @@ import { TrackRow } from '@/components/TrackRow';
 
 export function SearchScreen() {
   const key = useSourcesKey();
-  const cfg = cfgStore.use(s => s.cfg);
   const q = useUI(s => s.query);
   const active = useUI(s => s.tab === 'search');
   const searches = useLib(s => s.searches);
@@ -39,7 +38,7 @@ export function SearchScreen() {
     return () => { clearTimeout(t); ac.abort(); };
   }, [term, key]);
 
-  const submit = (e: React.FormEvent) => { e.preventDefault(); pushSearch(term); input.current?.blur(); };
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (!key) return; pushSearch(term); input.current?.blur(); };
 
 
   return (
@@ -51,8 +50,8 @@ export function SearchScreen() {
           <input
             ref={input} value={q} onChange={e => ui.set({ query: e.target.value })}
             type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
-            placeholder="Треки, исполнители, альбомы" aria-label="Поиск музыки"
-            className="min-w-0 flex-1 bg-transparent py-3 outline-none [&::-webkit-search-cancel-button]:hidden"
+            placeholder={key ? 'Треки, исполнители, альбомы' : 'Поиск каталога требует API-доступа'} aria-label="Поиск музыки" disabled={!key}
+            className="min-w-0 flex-1 bg-transparent py-3 outline-none disabled:opacity-50 [&::-webkit-search-cancel-button]:hidden"
           />
           {q && (
             <button type="button" aria-label="Очистить" onClick={() => { ui.set({ query: '' }); input.current?.focus(); }} className="press grid size-9 place-items-center rounded-full bg-[var(--chip)] text-muted">
@@ -61,10 +60,10 @@ export function SearchScreen() {
           )}
         </form>
 
+        <div className="mt-4"><LinkImport compact /></div>
 
-
-        <div className="mt-4">
-          {!key && <Empty icon={<LuWifiOff />} title="SoundCloud не подключён" text="Для поиска нужны API-ключи SoundCloud на сервере." />}
+        <div className="mt-5">
+          {!key && term.length >= 2 && <Empty icon={<LuWifiOff />} title="Поиск по каталогу не подключён" text="Для глобального поиска SoundCloud требуется официальный API-доступ. Сейчас можно открыть прямую ссылку на трек или плейлист выше — она сохранится в вашей коллекции." />}
           {loading && !items && <RowsSkeleton />}
           {error && <Empty icon={<LuWifiOff />} title="Ошибка поиска" text={error} />}
           {!error && term.length >= 2 && items && (
@@ -75,7 +74,7 @@ export function SearchScreen() {
               </div>
             ) : <Empty icon={<LuSearchX />} title="Ничего не найдено" text={`По запросу «${term}» в SoundCloud ничего не найдено. Попробуйте другое название или имя исполнителя.`} />
           )}
-          {term.length < 2 && (
+          {term.length < 2 && key && (
             searches.length ? (
               <section className="rise">
                 <div className="mb-2 flex items-center justify-between px-1">
@@ -88,8 +87,9 @@ export function SearchScreen() {
                   </button>
                 ))}
               </section>
-            ) : <Empty icon={<LuSearch />} title="Найдите что угодно" text="Ищем треки прямо в SoundCloud. Нажмите на результат, чтобы начать воспроизведение." />
+            ) : <Empty icon={<LuSearch />} title="Найдите что угодно" text="Вставьте публичную ссылку SoundCloud выше. Поиск по всему каталогу включается при подключении официального API." />
           )}
+          {term.length < 2 && !key && <Empty icon={<LuWifiOff />} title="Сейчас доступен режим ссылок" text="Добавляйте публичные треки и плейлисты SoundCloud по ссылке. Избранное, плейлисты и история остаются доступны на устройстве." />}
         </div>
       </div>
     </div>

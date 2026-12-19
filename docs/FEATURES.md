@@ -1,27 +1,32 @@
-# neo-music feature scope
+# NEO Music feature map
 
-## Included in this build
+## Available in the current React app
 
-- SoundCloud-only search, home feed, track details and playback.
-- SoundCloud progressive stream resolution with HLS fallback and embedded-player fallback.
-- Track queue, shuffle, repeat, seek, volume and sleep timer.
-- Favorites, recent listening, playlists and local library.
-- Lyrics lookup, media-session metadata and system playback controls.
-- Album-art-derived ambient colors with immediate fallback palette.
-- Liquid Glass surfaces, adaptive effects and Motion-based screen transitions.
-- Telegram Mini App integration and signed per-user sync where Telegram credentials are configured.
-- iOS background-audio capability is enabled in the generated Info.plist; actual background-service behavior still needs device validation.
-- Web/PWA, Capacitor Android/iOS shells and Electron desktop packaging.
+- Local favourites, playlists, recent listening and saved SoundCloud URL collection.
+- Playlist creation, deletion and track removal.
+- Track queue, shuffle, repeat, seek and volume for direct audio streams; SoundCloud's embedded widget owns its controls in link-only mode.
+- Official SoundCloud oEmbed import for public track, playlist and profile URLs without API keys.
+- Official SoundCloud Widget API integration for playback state, time progress, seek, volume and next/previous track controls.
+- SoundCloud API-backed search/home/stream resolution when valid official credentials are configured server-side.
+- Lyrics lookup through LRCLIB with direct browser fallback; no API key is required (subject to LRCLIB availability and rate limits).
+- Liquid Glass, dark/light/automatic theme, artwork-derived ambient colour, reduced-effects mode and responsive mobile/desktop navigation.
+- Media Session metadata and transport controls where the host platform supports them.
+- Telegram signed sync for favourites/playlists/settings when configured.
+- Electron desktop shell with embedded local API server; Capacitor mobile shells; PWA/web build.
 
-## Not yet ported from the reference Android client
+## Requires additional services or native implementation
 
-The reference application has a much larger native feature set. This build does not yet claim parity for:
+- Full text search and direct playback of arbitrary SoundCloud tracks: official SoundCloud API application credentials.
+- SoundCloud account likes, playlist write-back, follows and private content: OAuth 2.1 user authorization with approved scopes.
+- Installable iOS IPA: Apple signing certificate and provisioning profile.
+- Cloud sync outside Telegram: an authenticated account backend and database.
 
-- Full offline download manager, integrity repair and persistent audio cache.
-- Dedicated native Android Media3 foreground service / iOS AVPlayer integration and verified lock-screen/background lifecycle parity.
+## Not implemented; do not show as working
+
+- Offline audio downloads and DRM/HLS cache repair.
+- Native Android Media3 foreground service and verified iOS AVPlayer background lifecycle.
 - Native DSP equalizer, crossfade, loudness normalization and silence skipping.
-- SoundCloud account login, remote likes/playlist write-back and advanced profile actions.
-- Waveform/live visualizer, advanced listening analytics and artist discovery flows.
-- Bluetooth automation, Discord Rich Presence, QR account linking and relay diagnostics.
+- Full creator profiles, social feed, comments, reposts, advanced listening statistics and recommendations beyond the local library.
+- Spotify, Apple Music or Yandex catalogue/import playback.
 
-These require dedicated platform work and, for some features, SoundCloud account/API permissions. They are intentionally not simulated with non-working buttons.
+These are explicit roadmap items, not simulated features.

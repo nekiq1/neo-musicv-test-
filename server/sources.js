@@ -43,6 +43,7 @@ function toTrack(raw) {
     src: 'soundcloud',
     title: raw.title || 'Без названия',
     artist: raw.user?.username || raw.publisher_metadata?.artist || 'SoundCloud',
+    album: raw.publisher_metadata?.album_title || raw.publisher_metadata?.release_title || undefined,
     coverSm: artwork(raw.artwork_url, 't120x120'),
     cover: artwork(raw.artwork_url, 't300x300'),
     coverLg: artwork(raw.artwork_url, 't500x500'),

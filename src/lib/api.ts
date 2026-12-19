@@ -22,7 +22,7 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   return j as T;
 }
 
-export const getConfig = () => req<AppConfig>('/api/config');
+export const getConfig = () => req<AppConfig>('/api/config', { signal: AbortSignal.timeout(6000) });
 
 export const search = (q: string, sources: SourceId[], signal?: AbortSignal) =>
   req<{ items: Track[]; failed: { id: SourceId; error: string }[] }>(
@@ -33,9 +33,26 @@ export const home = (sources: SourceId[], signal?: AbortSignal) =>
 
 export const getTrack = (src: string, id: string) => req<Track>(`/api/track?src=${encodeURIComponent(src)}&id=${encodeURIComponent(id)}`);
 
-export const lyricsFor = (t: Track, signal?: AbortSignal) =>
-  req<{ synced?: string; plain?: string }>(
-    `/api/lyrics?t=${encodeURIComponent(t.title)}&a=${encodeURIComponent((t.artist || '').split(',')[0])}${t.dur ? `&d=${Math.round(t.dur)}` : ''}`, { signal });
+export async function lyricsFor(t: Track, signal?: AbortSignal): Promise<{ synced?: string; plain?: string }> {
+  try {
+    return await req<{ synced?: string; plain?: string }>(
+      `/api/lyrics?t=${encodeURIComponent(t.title)}&a=${encodeURIComponent((t.artist || '').split(',')[0])}${t.dur ? `&d=${Math.round(t.dur)}` : ''}`, { signal });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    // Keyless fallback: LRCLIB is a public, CORS-enabled lyrics service.
+    const params = new URLSearchParams({ track_name: t.title, artist_name: (t.artist || '').split(',')[0].trim() });
+    if (t.album) params.set('album_name', t.album);
+    if (t.dur && t.dur > 0 && t.dur <= 3600) params.set('duration', String(Math.round(t.dur)));
+    const response = await fetch(`https://lrclib.net/api/get?${params}`, {
+      signal,
+      headers: { 'X-User-Agent': 'NEO Music/1.1.0 (https://github.com/nekiq1/neo-musicv-test-)' },
+    });
+    if (response.status === 404) return {};
+    if (!response.ok) throw new Error(`LRCLIB lyrics request failed (${response.status})`);
+    const data = await response.json() as { syncedLyrics?: string | null; plainLyrics?: string | null };
+    return { synced: data.syncedLyrics || undefined, plain: data.plainLyrics || undefined };
+  }
+}
 
 export const resolveAudio = (t: Track, signal?: AbortSignal) =>
   req<{ track: Track | null }>(

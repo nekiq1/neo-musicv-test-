@@ -7,29 +7,32 @@ interface Lib {
   playlists: Playlist[];
   recent: Track[];
   searches: string[];
+  imported: Track[];
   favUpdatedAt: number;
   plUpdatedAt: number;
 }
 
 // В хранилище кладём только нужные поля трека — localStorage не безразмерный
 export const slim = (t: Track): Track => {
-  const { id, src, title, artist, cover, coverSm, coverLg, audio, embed, uri, url, dur, preview, kbps, codec, lyrics } = t;
-  return { id, src, title, artist, cover, coverSm, coverLg, audio, embed, uri, url, dur, preview, kbps, codec, lyrics: lyrics && lyrics.length < 6000 ? lyrics : undefined };
+  const { id, src, title, artist, album, cover, coverSm, coverLg, audio, embed, uri, url, dur, preview, kbps, codec, lyrics } = t;
+  return { id, src, title, artist, album, cover, coverSm, coverLg, audio, embed, uri, url, dur, preview, kbps, codec, lyrics: lyrics && lyrics.length < 6000 ? lyrics : undefined };
 };
 
-export const lib = createStore<Lib>({ favs: [], playlists: [], recent: [], searches: [], favUpdatedAt: 0, plUpdatedAt: 0 }, 'neo:v3:lib');
+export const lib = createStore<Lib>({ favs: [], playlists: [], recent: [], searches: [], imported: [], favUpdatedAt: 0, plUpdatedAt: 0 }, 'neo:v3:lib');
 
 // Migration: keep only SoundCloud entries after switching the catalogue to one source.
 const stored = lib.get();
 const cleanFavs = stored.favs.filter(track => track?.src === 'soundcloud');
 const cleanRecent = stored.recent.filter(track => track?.src === 'soundcloud');
+const cleanImported = (stored.imported || []).filter(track => track?.src === 'soundcloud' && track?.url);
 const cleanPlaylists = stored.playlists.map(playlist => ({
   ...playlist,
   tracks: playlist.tracks.filter(track => track?.src === 'soundcloud'),
 }));
 if (cleanFavs.length !== stored.favs.length || cleanRecent.length !== stored.recent.length ||
+    cleanImported.length !== (stored.imported || []).length ||
     cleanPlaylists.some((playlist, index) => playlist.tracks.length !== stored.playlists[index]?.tracks?.length)) {
-  lib.set({ favs: cleanFavs, recent: cleanRecent, playlists: cleanPlaylists });
+  lib.set({ favs: cleanFavs, recent: cleanRecent, imported: cleanImported, playlists: cleanPlaylists });
 }
 export const useLib = <S,>(sel: (s: Lib) => S) => lib.use(sel);
 
@@ -43,7 +46,17 @@ export function toggleFav(t: Track): boolean {
 
 export function pushRecent(t: Track) {
   const k = tkey(t);
-  lib.set(s => ({ recent: [slim(t), ...s.recent.filter(r => tkey(r) !== k)].slice(0, 40) }));
+  lib.set(s => ({ recent: [slim(t), ...s.recent.filter(r => tkey(r) !== k)].slice(0, 80) }));
+}
+
+export function addImportedLink(t: Track) {
+  const k = tkey(t);
+  lib.set(s => ({ imported: [slim(t), ...s.imported.filter(item => tkey(item) !== k)].slice(0, 500) }));
+}
+
+export function removeImportedLink(t: Track) {
+  const k = tkey(t);
+  lib.set(s => ({ imported: s.imported.filter(item => tkey(item) !== k) }));
 }
 
 export function pushSearch(q: string) {

@@ -8,6 +8,7 @@ export interface Track {
   src: SourceId;
   title: string;
   artist: string;
+  album?: string;
   cover?: string;      // ~300–500 px
   coverSm?: string;    // ≤120 px (экономия трафика)
   coverLg?: string;    // ≥640 px (экран плеера)
@@ -43,6 +44,7 @@ export interface SourceInfo {
 }
 
 export interface AppConfig {
+  mode?: 'api' | 'link';
   sources: SourceInfo[];
   pb: string;
   bot: { username: string; app: string };

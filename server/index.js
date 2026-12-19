@@ -22,13 +22,15 @@ const syncLimiter = createLimiter({ limit: 30, windowMs: 60_000 });
 // ── CSP: inline-скрипт темы из index.html разрешаем по хэшу, а не через 'unsafe-inline' ──
 function buildCsp() {
   let hashes = '';
+  let apiOrigin = '';
+  try { if (e.NEO_API_BASE_URL) apiOrigin = new URL(e.NEO_API_BASE_URL).origin; } catch { /* malformed optional API URL */ }
   try {
     const html = readFileSync(join(DIST, 'index.html'), 'utf8');
     hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
   } catch { /* dist ещё не собран */ }
   return [
-    "default-src 'self'", `script-src 'self' ${hashes} https://telegram.org`, "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https:", "media-src 'self' blob: https:", "connect-src 'self'",
+    "default-src 'self'", `script-src 'self' ${hashes} https://telegram.org https://w.soundcloud.com`, "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:", "media-src 'self' blob: https:", `connect-src 'self' https://soundcloud.com https://w.soundcloud.com https://lrclib.net ${apiOrigin}`,
     'frame-src https://w.soundcloud.com',
     "frame-ancestors 'self' https://web.telegram.org https://webk.telegram.org https://webz.telegram.org https://*.telegram.org",
     "base-uri 'none'", "form-action 'self'", "object-src 'none'",
@@ -99,7 +101,7 @@ async function api(req, res, u) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return bad(res, 'Метод не поддерживается', 405);
 
   if (p === '/api/health') return json(res, 200, { ok: true, version: VERSION });
-  if (p === '/api/config') return json(res, 200, { sources: sourceList(), pb: e.PB_URL ? '1' : '', bot: { username: e.BOT_USERNAME || '', app: e.BOT_APP_SHORTNAME || '' }, loader: e.LOADER_BOT || 'loaditbot', version: VERSION }, { 'Cache-Control': 'public, max-age=60' });
+  if (p === '/api/config') { const rawSources = sourceList(); const mode = rawSources.some(source => source.enabled) ? 'api' : 'link'; const sources = rawSources.map(source => mode === 'link' && source.id === 'soundcloud' ? { ...source, keyless: true, kind: 'embed', note: 'Публичные ссылки через официальный встроенный плеер' } : source); return json(res, 200, { mode, sources, pb: e.PB_URL ? '1' : '', bot: { username: e.BOT_USERNAME || '', app: e.BOT_APP_SHORTNAME || '' }, loader: e.LOADER_BOT || 'loaditbot', version: VERSION }, { 'Cache-Control': 'public, max-age=60' }); }
 
   if (p === '/api/search') {
     const term = clampStr(q.get('q'), 120).trim();

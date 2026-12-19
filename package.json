@@ -1,12 +1,12 @@
 {
   "name": "neo-music",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "neo-music — SoundCloud music player",
+  "description": "NEO Music — SoundCloud link player and personal music library",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "dev": "node scripts/build.mjs --watch & node server/index.js",
+    "dev": "node scripts/dev.mjs",
     "start": "node server/index.js",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
@@ -51,6 +51,9 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "server/**/*",
+      "data/**/*",
+      "assets/**/*",
       "package.json"
     ],
     "directories": {
@@ -62,14 +65,16 @@
         "zip"
       ],
       "category": "public.app-category.music",
-      "artifactName": "neo-music-${version}-${arch}.${ext}"
+      "artifactName": "neo-music-${version}-${arch}.${ext}",
+      "icon": "assets/app.icns"
     },
     "win": {
       "target": [
         "nsis",
         "portable"
       ],
-      "artifactName": "neo-music-${version}-${arch}.${ext}"
+      "artifactName": "neo-music-${version}-${arch}.${ext}",
+      "icon": "assets/app.ico"
     },
     "nsis": {
       "oneClick": false,

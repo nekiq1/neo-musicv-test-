@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>neo-music</title>
+<meta name="description" content="neo-music — музыкальный плеер SoundCloud с Liquid Glass, динамическими цветами обложек, очередью и текстами песен.">
+<meta name="theme-color" content="#07070d" id="meta-theme">
+<meta name="color-scheme" content="dark light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="neo-music">
+<meta property="og:title" content="neo-music">
+<meta property="og:description" content="SoundCloud-плеер с Liquid Glass и адаптивными цветами обложек">
+<meta property="og:image" content="/icon-512.png">
+<script src="/runtime-config.js"></script>
+<link rel="preconnect" href="https://api.soundcloud.com">
+<link rel="preconnect" href="https://i1.sndcdn.com" crossorigin>
+<link rel="dns-prefetch" href="https://cf-media.sndcdn.com">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>
+// Тема до первой отрисовки, чтобы не было вспышки; Telegram SDK грузим только внутри Telegram
+(function () {
+  try {
+    var s = JSON.parse(localStorage.getItem('neo:v3:settings') || '{}'), t = s.theme || 'auto';
+    var dark = t === 'auto' ? !matchMedia('(prefers-color-scheme: light)').matches : t === 'dark';
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.getElementById('meta-theme').content = dark ? '#07070d' : '#eceef6';
+  } catch (e) {}
+  var inTg = /tgWebApp/.test(location.hash + location.search) || /Telegram/i.test(navigator.userAgent) || !!window.TelegramWebviewProxy;
+  if (inTg) { var sc = document.createElement('script'); sc.src = 'https://telegram.org/js/telegram-web-app.js'; sc.async = true; sc.id = 'tg-sdk'; document.head.appendChild(sc); }
+})();
+</script>
+</head>
+<body>
+<div id="root"></div>
+<noscript>Для работы neo-music нужен JavaScript.</noscript>
+</body>
+</html>

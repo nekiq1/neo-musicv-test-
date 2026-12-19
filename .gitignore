@@ -1,0 +1,13 @@
+node_modules/
+dist/
+release/
+.env
+.DS_Store
+android/
+ios/
+build/
+*.keystore
+*.jks
+*.mobileprovision
+*.p12
+data/users/

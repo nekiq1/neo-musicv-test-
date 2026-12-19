@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: neo-music
+    runtime: node
+    plan: free
+    buildCommand: npm install --no-audit --no-fund && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: SOUNDCLOUD_CLIENT_ID
+        sync: false
+      - key: SOUNDCLOUD_CLIENT_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        value: capacitor://localhost,http://localhost,https://localhost,app://neo

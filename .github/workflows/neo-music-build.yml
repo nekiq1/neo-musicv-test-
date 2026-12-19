@@ -1,46 +1,65 @@
 name: Build neo-music
+
 on:
   workflow_dispatch:
   push:
     tags: ['v*']
+
 permissions:
   contents: read
+
 jobs:
   android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with:
+          node-version: 22
+          cache: npm
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
-      - uses: android-actions/setup-android@v3
+        with:
+          distribution: temurin
+          java-version: '21'
+      # GitHub's Ubuntu runner already includes Android SDK and accepted licenses.
+      # Avoid android-actions/setup-android: its sdkmanager install step was failing.
+      - name: Verify Android SDK
+        shell: bash
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -d "$ANDROID_HOME/platform-tools"
+          test -d "$ANDROID_HOME/build-tools"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
       - run: npm install --no-audit --no-fund
-      - run: npm run build
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
       - run: npx cap add android
       - run: npm run build:android
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
-      - run: cd android && ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
+        env:
+          NEO_API_BASE_URL: ${{ secrets.NEO_API_BASE_URL }}
+      - name: Build release APK
+        run: cd android && ./gradlew assembleRelease
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: neo-music-android-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
   ios:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with:
+          node-version: 22
+          cache: npm
       - run: npm install --no-audit --no-fund
-      - run: npm run build
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
       - run: npx cap add ios
       - run: node scripts/configure-ios.mjs
       - run: npm run build:ios
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
-      - name: Build iOS archive (signed IPA when Apple secrets exist)
+        env:
+          NEO_API_BASE_URL: ${{ secrets.NEO_API_BASE_URL }}
+      - name: Build signed IPA or unsigned IPA
+        shell: bash
         env:
           IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
           IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
@@ -48,8 +67,9 @@ jobs:
           IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
           IOS_KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
         run: |
-          mkdir -p build
-          if [ -n "$IOS_P12_BASE64" ] && [ -n "$IOS_P12_PASSWORD" ] && [ -n "$IOS_PROVISION_PROFILE_BASE64" ] && [ -n "$IOS_TEAM_ID" ]; then
+          set -euo pipefail
+          mkdir -p build/export
+          if [[ -n "$IOS_P12_BASE64" && -n "$IOS_P12_PASSWORD" && -n "$IOS_PROVISION_PROFILE_BASE64" && -n "$IOS_TEAM_ID" ]]; then
             KEYCHAIN="$RUNNER_TEMP/neo-build.keychain-db"
             security create-keychain -p "${IOS_KEYCHAIN_PASSWORD:-temporary-password}" "$KEYCHAIN"
             security set-keychain-settings -lut 21600 "$KEYCHAIN"
@@ -71,43 +91,59 @@ jobs:
           PLIST
             xcodebuild -exportArchive -archivePath "$PWD/build/neo-music.xcarchive" -exportPath "$PWD/build/export" -exportOptionsPlist "$RUNNER_TEMP/exportOptions.plist"
           else
+            echo "Apple signing secrets are not configured; creating an unsigned IPA for build validation only."
             xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -archivePath "$PWD/build/neo-music.xcarchive" CODE_SIGNING_ALLOWED=NO archive
-            echo "No Apple signing secrets: uploaded archive is unsigned; it cannot be installed as an IPA."
+            mkdir -p build/export/Payload
+            cp -R build/neo-music.xcarchive/Products/Applications/App.app build/export/Payload/
+            (cd build/export && zip -qr neo-music-unsigned.ipa Payload)
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: neo-music-ios-archive
-          path: |
-            build/neo-music.xcarchive
-            build/export/*.ipa
+          name: neo-music-ios-ipa
+          path: build/export/*.ipa
           if-no-files-found: error
+
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with:
+          node-version: 22
+          cache: npm
       - run: npm install --no-audit --no-fund
       - run: npm run build
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
-      - run: npx electron-builder --win nsis portable --x64
+        env:
+          NEO_API_BASE_URL: ${{ secrets.NEO_API_BASE_URL }}
+      - run: npx electron-builder --win nsis portable --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
           name: neo-music-windows-exe
           path: release/*.exe
           if-no-files-found: error
+
   macos:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with:
+          node-version: 22
+          cache: npm
       - run: npm install --no-audit --no-fund
       - run: npm run build
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
-      - run: npx electron-builder --mac dmg zip --arm64
+        env:
+          NEO_API_BASE_URL: ${{ secrets.NEO_API_BASE_URL }}
+      - name: Build macOS Apple Silicon app
+        run: npx electron-builder --mac dmg zip --arm64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
           name: neo-music-macos-arm64
-          path: release/*.{dmg,zip}
+          path: |
+            release/*.dmg
+            release/*.zip
           if-no-files-found: error

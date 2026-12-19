@@ -16,32 +16,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      # GitHub's Ubuntu runner already includes Android SDK and accepted licenses.
-      # Avoid android-actions/setup-android: its sdkmanager install step was failing.
-      - name: Verify Android SDK
+      # GitHub-hosted Ubuntu runners already include the Android SDK.
+      # Do not run setup-android here: its sdkmanager install step failed in this repository.
+      - name: Verify preinstalled Android SDK
         shell: bash
         run: |
+          set -e
           echo "ANDROID_HOME=$ANDROID_HOME"
           test -d "$ANDROID_HOME/platform-tools"
-          test -d "$ANDROID_HOME/build-tools"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          test -d "$ANDROID_HOME/platforms"
+          ls -1 "$ANDROID_HOME/platforms"
       - run: npm install --no-audit --no-fund
       - run: npx cap add android
       - run: npm run build:android
         env:
           NEO_API_BASE_URL: ${{ secrets.NEO_API_BASE_URL }}
-      - name: Build release APK
-        run: cd android && ./gradlew assembleRelease
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Build Android APK
+        run: cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
         with:
           name: neo-music-android-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
   ios:
@@ -51,14 +50,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm install --no-audit --no-fund
       - run: npx cap add ios
       - run: node scripts/configure-ios.mjs
       - run: npm run build:ios
         env:
           NEO_API_BASE_URL: ${{ secrets.NEO_API_BASE_URL }}
-      - name: Build signed IPA or unsigned IPA
+      - name: Build signed IPA or unsigned test IPA
         shell: bash
         env:
           IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
@@ -91,10 +89,12 @@ jobs:
           PLIST
             xcodebuild -exportArchive -archivePath "$PWD/build/neo-music.xcarchive" -exportPath "$PWD/build/export" -exportOptionsPlist "$RUNNER_TEMP/exportOptions.plist"
           else
-            echo "Apple signing secrets are not configured; creating an unsigned IPA for build validation only."
+            echo "Apple signing secrets are missing. Creating an unsigned IPA for build validation only."
             xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -archivePath "$PWD/build/neo-music.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+            APP_PATH="$PWD/build/neo-music.xcarchive/Products/Applications/App.app"
+            test -d "$APP_PATH"
             mkdir -p build/export/Payload
-            cp -R build/neo-music.xcarchive/Products/Applications/App.app build/export/Payload/
+            cp -R "$APP_PATH" build/export/Payload/
             (cd build/export && zip -qr neo-music-unsigned.ipa Payload)
           fi
       - uses: actions/upload-artifact@v4
@@ -110,12 +110,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm install --no-audit --no-fund
       - run: npm run build
         env:
           NEO_API_BASE_URL: ${{ secrets.NEO_API_BASE_URL }}
-      - run: npx electron-builder --win nsis portable --x64 --publish never
+      - name: Build Windows installer and portable app
+        run: npx electron-builder --win nsis portable --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
@@ -131,7 +131,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm install --no-audit --no-fund
       - run: npm run build
         env:

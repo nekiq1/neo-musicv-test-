@@ -77,5 +77,6 @@
       "allowToChangeInstallationDirectory": true
     }
   },
-  "main": "electron/main.cjs"
+  "main": "electron/main.cjs",
+  "author": "NEO Digital Studio"
 }

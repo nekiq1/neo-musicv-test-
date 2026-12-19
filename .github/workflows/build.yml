@@ -1,113 +1,96 @@
-name: Build neo-music
+name: Build Neo Music
+
 on:
   workflow_dispatch:
   push:
     tags: ['v*']
+
 permissions:
-  contents: read
+  contents: write
+
+env:
+  # Optional: RevenueCat public SDK keys (Settings -> Secrets and variables -> Actions)
+  RC_ANDROID: ${{ secrets.RC_ANDROID_KEY }}
+  RC_APPLE: ${{ secrets.RC_APPLE_KEY }}
+
 jobs:
   android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
-      - uses: android-actions/setup-android@v3
-      - run: npm install --no-audit --no-fund
-      - run: npm run build
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
-      - run: npx cap add android
-      - run: npm run build:android
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
-      - run: cd android && ./gradlew assembleDebug
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create . --project-name neo_music --org app.neomusic --platforms=android && rm -rf test
+      - run: python3 tool/patch.py android
+      - run: flutter pub get
+      - run: flutter build apk --release --dart-define=RC_KEY=$RC_ANDROID
+      - run: mkdir -p dist && cp build/app/outputs/flutter-apk/app-release.apk dist/NeoMusic-android.apk
       - uses: actions/upload-artifact@v4
-        with:
-          name: neo-music-android-apk
-          path: android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+        with: { name: android, path: dist/* }
+
   ios:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install --no-audit --no-fund
-      - run: npm run build
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
-      - run: npx cap add ios
-      - run: node scripts/configure-ios.mjs
-      - run: npm run build:ios
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
-      - name: Build iOS archive (signed IPA when Apple secrets exist)
-        env:
-          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
-          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
-          IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
-          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
-          IOS_KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create . --project-name neo_music --org app.neomusic --platforms=ios && rm -rf test
+      - run: python3 tool/patch.py ios
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign --dart-define=RC_KEY=$RC_APPLE
+      - name: Pack unsigned IPA
         run: |
-          mkdir -p build
-          if [ -n "$IOS_P12_BASE64" ] && [ -n "$IOS_P12_PASSWORD" ] && [ -n "$IOS_PROVISION_PROFILE_BASE64" ] && [ -n "$IOS_TEAM_ID" ]; then
-            KEYCHAIN="$RUNNER_TEMP/neo-build.keychain-db"
-            security create-keychain -p "${IOS_KEYCHAIN_PASSWORD:-temporary-password}" "$KEYCHAIN"
-            security set-keychain-settings -lut 21600 "$KEYCHAIN"
-            security unlock-keychain -p "${IOS_KEYCHAIN_PASSWORD:-temporary-password}" "$KEYCHAIN"
-            echo "$IOS_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-            security import "$RUNNER_TEMP/certificate.p12" -P "$IOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
-            security set-key-partition-list -S apple-tool:,apple: -s -k "${IOS_KEYCHAIN_PASSWORD:-temporary-password}" "$KEYCHAIN"
-            security list-keychains -d user -s "$KEYCHAIN"
-            echo "$IOS_PROVISION_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
-            mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-            security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
-            PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
-            cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/neo.mobileprovision"
-            xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -archivePath "$PWD/build/neo-music.xcarchive" DEVELOPMENT_TEAM="$IOS_TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" archive
-            cat > "$RUNNER_TEMP/exportOptions.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>signingStyle</key><string>manual</string><key>teamID</key><string>$IOS_TEAM_ID</string><key>provisioningProfiles</key><dict><key>com.neomusic.app</key><string>$PROFILE_NAME</string></dict></dict></plist>
-          PLIST
-            xcodebuild -exportArchive -archivePath "$PWD/build/neo-music.xcarchive" -exportPath "$PWD/build/export" -exportOptionsPlist "$RUNNER_TEMP/exportOptions.plist"
-          else
-            xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -archivePath "$PWD/build/neo-music.xcarchive" CODE_SIGNING_ALLOWED=NO archive
-            echo "No Apple signing secrets: uploaded archive is unsigned; it cannot be installed as an IPA."
-          fi
+          mkdir -p dist Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr dist/NeoMusic-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        with:
-          name: neo-music-ios-archive
-          path: |
-            build/neo-music.xcarchive
-            build/export/*.ipa
-          if-no-files-found: error
+        with: { name: ios, path: dist/* }
+
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install --no-audit --no-fund
-      - run: npm run build
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
-      - run: npx electron-builder --win nsis portable --x64
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create . --project-name neo_music --org app.neomusic --platforms=windows
+      - run: Remove-Item -Recurse -Force test -ErrorAction SilentlyContinue
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Installer (.exe) and portable zip
+        run: |
+          choco install innosetup -y --no-progress
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" tool\installer.iss
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath dist\NeoMusic-windows-portable.zip
       - uses: actions/upload-artifact@v4
-        with:
-          name: neo-music-windows-exe
-          path: release/*.exe
-          if-no-files-found: error
+        with: { name: windows, path: dist/* }
+
   macos:
-    runs-on: macos-15
+    runs-on: macos-14 # Apple Silicon (M1) runner
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install --no-audit --no-fund
-      - run: npm run build
-        env: { NEO_API_BASE_URL: '${{ secrets.NEO_API_BASE_URL }}' }
-      - run: npx electron-builder --mac dmg zip --arm64
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create . --project-name neo_music --org app.neomusic --platforms=macos && rm -rf test
+      - run: python3 tool/patch.py macos
+      - run: flutter pub get
+      - run: flutter build macos --release --dart-define=RC_KEY=$RC_APPLE
+      - name: Make DMG
+        run: |
+          mkdir -p dist
+          hdiutil create -volname "Neo Music" -srcfolder build/macos/Build/Products/Release/neo_music.app \
+            -ov -format UDZO dist/NeoMusic-macos.dmg
       - uses: actions/upload-artifact@v4
-        with:
-          name: neo-music-macos-arm64
-          path: release/*.{dmg,zip}
-          if-no-files-found: error
+        with: { name: macos, path: dist/* }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, ios, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with: { files: dist/*, generate_release_notes: true }

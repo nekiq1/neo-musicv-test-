@@ -1,0 +1,96 @@
+name: Build Neo Music
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  # Optional: RevenueCat public SDK keys (Settings -> Secrets and variables -> Actions)
+  RC_ANDROID: ${{ secrets.RC_ANDROID_KEY }}
+  RC_APPLE: ${{ secrets.RC_APPLE_KEY }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create . --project-name neo_music --org app.neomusic --platforms=android && rm -rf test
+      - run: python3 tool/patch.py android
+      - run: flutter pub get
+      - run: flutter build apk --release --dart-define=RC_KEY=$RC_ANDROID
+      - run: mkdir -p dist && cp build/app/outputs/flutter-apk/app-release.apk dist/NeoMusic-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: dist/* }
+
+  ios:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create . --project-name neo_music --org app.neomusic --platforms=ios && rm -rf test
+      - run: python3 tool/patch.py ios
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign --dart-define=RC_KEY=$RC_APPLE
+      - name: Pack unsigned IPA
+        run: |
+          mkdir -p dist Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr dist/NeoMusic-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: dist/* }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create . --project-name neo_music --org app.neomusic --platforms=windows
+      - run: Remove-Item -Recurse -Force test -ErrorAction SilentlyContinue
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Installer (.exe) and portable zip
+        run: |
+          choco install innosetup -y --no-progress
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" tool\installer.iss
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath dist\NeoMusic-windows-portable.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/* }
+
+  macos:
+    runs-on: macos-14 # Apple Silicon (M1) runner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create . --project-name neo_music --org app.neomusic --platforms=macos && rm -rf test
+      - run: python3 tool/patch.py macos
+      - run: flutter pub get
+      - run: flutter build macos --release --dart-define=RC_KEY=$RC_APPLE
+      - name: Make DMG
+        run: |
+          mkdir -p dist
+          hdiutil create -volname "Neo Music" -srcfolder build/macos/Build/Products/Release/neo_music.app \
+            -ov -format UDZO dist/NeoMusic-macos.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: dist/* }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, ios, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with: { files: dist/*, generate_release_notes: true }

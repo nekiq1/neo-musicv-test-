@@ -1,0 +1,27 @@
+name: neo_music
+description: Neo Music - modern music player.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  provider: ^6.1.2
+  just_audio: ^0.9.40
+  just_audio_media_kit: ^2.0.5
+  media_kit_libs_windows_audio: ^1.0.9
+  cached_network_image: ^3.4.1
+  shared_preferences: ^2.3.2
+  purchases_flutter: ^8.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
